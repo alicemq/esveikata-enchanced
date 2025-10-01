@@ -3,12 +3,14 @@
 // @namespace    http://tampermonkey.net/
 // @version      1.0
 // @description  Browsing enhancements for ipr.esveikata.lt - sortable table, advanced filters, name cleanup
-// @author       You
+// @author       Teletigras
 // @match        https://ipr.esveikata.lt/*
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=esveikata.lt
-// @grant        none
-// @updateURL    https://raw.githubusercontent.com/YOUR_USERNAME/ipr/main/ipr-enhancements.user.js
-// @downloadURL  https://raw.githubusercontent.com/YOUR_USERNAME/ipr/main/ipr-enhancements.user.js
+// @grant        GM_getValue
+// @grant        GM_setValue
+// @grant        GM_deleteValue
+// @updateURL    https://github.com/alicemq/esveikata-enchanced/raw/refs/heads/main/ipr-enhancements.user.js
+// @downloadURL  https://github.com/alicemq/esveikata-enchanced/raw/refs/heads/main/ipr-enhancements.user.js
 // ==/UserScript==
 
 /**
@@ -366,6 +368,31 @@
     `;
     document.head.appendChild(style);
 
+    // Persistent storage helpers: prefer GM_* (survives site localStorage clears), mirror to localStorage
+    function gmAvailable() {
+        return typeof GM_getValue === 'function' && typeof GM_setValue === 'function';
+    }
+
+    function readPersistent(key) {
+        try {
+            if (gmAvailable()) {
+                const v = GM_getValue(key, null);
+                if (typeof v === 'string' && v) return v;
+            }
+        } catch (_) {}
+        try { return localStorage.getItem(key); } catch (_) { return null; }
+    }
+
+    function writePersistent(key, value) {
+        try { if (gmAvailable()) GM_setValue(key, value); } catch (_) {}
+        try { localStorage.setItem(key, value); } catch (_) {}
+    }
+
+    function deletePersistent(key) {
+        try { if (gmAvailable()) GM_deleteValue(key); } catch (_) {}
+        try { localStorage.removeItem(key); } catch (_) {}
+    }
+
     let currentSort = {
         column: -1,
         ascending: true
@@ -430,7 +457,7 @@
 
     function loadHighlightState() {
         try {
-            const saved = localStorage.getItem(HIGHLIGHT_STORAGE_KEY);
+            const saved = readPersistent(HIGHLIGHT_STORAGE_KEY);
             if (saved) {
                 const parsed = JSON.parse(saved);
                 highlightState = { ...highlightState, ...parsed };
@@ -442,7 +469,7 @@
 
     function saveHighlightState() {
         try {
-            localStorage.setItem(HIGHLIGHT_STORAGE_KEY, JSON.stringify(highlightState));
+            writePersistent(HIGHLIGHT_STORAGE_KEY, JSON.stringify(highlightState));
         } catch (e) {
             console.error('IPR Enhancements: Failed to save highlight state', e);
         }
@@ -451,7 +478,7 @@
     // Load filter state from localStorage
     function loadFilterState() {
         try {
-            const saved = localStorage.getItem(FILTER_STORAGE_KEY);
+            const saved = readPersistent(FILTER_STORAGE_KEY);
             if (saved) {
                 const parsed = JSON.parse(saved);
                 filterState = { ...filterState, ...parsed };
@@ -464,7 +491,7 @@
     // Save filter state to localStorage
     function saveFilterState() {
         try {
-            localStorage.setItem(FILTER_STORAGE_KEY, JSON.stringify(filterState));
+            writePersistent(FILTER_STORAGE_KEY, JSON.stringify(filterState));
         } catch (e) {
             console.error('IPR Enhancements: Failed to save filter state', e);
         }
@@ -473,7 +500,7 @@
     // Load blocklist state from localStorage
     function loadBlocklistState() {
         try {
-            const saved = localStorage.getItem(BLOCKLIST_STORAGE_KEY);
+            const saved = readPersistent(BLOCKLIST_STORAGE_KEY);
             if (saved) {
                 const parsed = JSON.parse(saved);
                 blocklistState = { ...blocklistState, ...parsed };
@@ -486,7 +513,7 @@
     // Save blocklist state to localStorage
     function saveBlocklistState() {
         try {
-            localStorage.setItem(BLOCKLIST_STORAGE_KEY, JSON.stringify(blocklistState));
+            writePersistent(BLOCKLIST_STORAGE_KEY, JSON.stringify(blocklistState));
         } catch (e) {
             console.error('IPR Enhancements: Failed to save blocklist state', e);
         }
@@ -1225,14 +1252,14 @@
                 version: '1.1'
             };
             
-            localStorage.setItem('ipr_backup', JSON.stringify(allSettings));
+            writePersistent('ipr_backup', JSON.stringify(allSettings));
             alert('Atsarginė kopija sukurta sėkmingai!');
         });
         
         // Restore settings
         const restoreBtn = document.getElementById('restore-settings-btn');
         restoreBtn.addEventListener('click', () => {
-            const backup = localStorage.getItem('ipr_backup');
+            const backup = readPersistent('ipr_backup');
             if (!backup) {
                 alert('Atsarginė kopija nerasta!');
                 return;
